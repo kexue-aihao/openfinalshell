@@ -43,13 +43,14 @@
 .dragGap {
   flex: 1 0 8px;
   align-self: stretch;
-  -webkit-app-region: drag; /* Windows 的系统拖拽区（app-region: drag）不会把 mousedown 交给页面，所以要对ipc，main，win等文件进行处理 */
+  -webkit-app-region: drag;
 }
 
 .tabStrip {
   min-width: 0;
   -webkit-app-region: no-drag;
-  flex: none; /* 该代码为了防止拖拽区域无法覆盖空白区域 */
+  /* 标签少时按内容宽度留出拖拽区；标签多时收缩，让横向滚动和右侧控件都留在窗口内 */
+  flex: 0 1 auto;
   display: flex;
   align-items: flex-end;
   gap: 2px;
