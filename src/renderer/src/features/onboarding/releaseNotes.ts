@@ -17,6 +17,14 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '0.30.78',
+    items: [
+      { type: 'fix', zh: '修复 Windows 标题栏无法拖动的问题，并在拖动窗口时关闭右键菜单', en: 'Fix window dragging from the Windows title bar and dismiss context menus when the window is dragged' },
+      { type: 'fix', zh: '修复多标签标题栏无法收缩的问题，标签较多时保持横向滚动并避免挤占右侧窗口按钮', en: 'Keep the title bar tab strip shrinkable so many tabs scroll horizontally instead of crowding the window controls' },
+      { type: 'fix', zh: 'Android 端为已保存的 SSH 连接和本地终端增加编辑入口，可修改配置并保留密码、私钥及其他隐藏设置', en: 'Add editing for saved SSH connections and local sessions on Android while preserving passwords, private keys and other hidden settings' }
+    ]
+  },
+  {
     version: '0.30.77',
     items: [
       { type: 'fix', zh: '修复拖动 SFTP 分隔条后文件列表不跟着长高、面板底部留白的问题，表格改为按容器实测高度滚动', en: 'Fix the SFTP file list not growing with the panel after dragging the splitter, leaving empty space at the bottom; the table now scrolls at the measured container height' },
