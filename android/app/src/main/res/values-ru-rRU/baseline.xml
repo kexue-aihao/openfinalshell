@@ -15,6 +15,11 @@
     <string name="label_port">Порт</string>
     <string name="label_username">Имя пользователя</string>
     <string name="label_password">Пароль (необязательно)</string>
+    <string name="label_password_keep">Пароль (оставьте пустым, чтобы сохранить текущий)</string>
+    <string name="action_edit">Изменить</string>
+    <string name="action_save_changes">Сохранить изменения</string>
+    <string name="edit_connection_title">Изменить подключение</string>
+    <string name="edit_local_session_title">Изменить локальный сеанс</string>
     <string name="label_private_key">Закрытый ключ</string>
     <string name="private_key_none">Аутентификация по паролю</string>
     <string name="private_key_default_name">закрытый-ключ</string>

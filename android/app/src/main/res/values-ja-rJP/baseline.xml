@@ -14,6 +14,11 @@
     <string name="label_port">ポート</string>
     <string name="label_username">ユーザー名</string>
     <string name="label_password">パスワード（任意）</string>
+    <string name="label_password_keep">パスワード（空欄なら現在のパスワードを保持）</string>
+    <string name="action_edit">編集</string>
+    <string name="action_save_changes">変更を保存</string>
+    <string name="edit_connection_title">接続を編集</string>
+    <string name="edit_local_session_title">ローカルセッションを編集</string>
     <string name="label_private_key">秘密鍵</string>
     <string name="private_key_none">パスワード認証</string>
     <string name="private_key_default_name">秘密鍵</string>

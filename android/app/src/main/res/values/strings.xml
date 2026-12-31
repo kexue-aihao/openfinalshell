@@ -14,10 +14,15 @@
     <string name="label_port">Port</string>
     <string name="label_username">Username</string>
     <string name="label_password">Password (optional)</string>
+    <string name="label_password_keep">Password (leave blank to keep current)</string>
     <string name="label_private_key">Private key</string>
     <string name="private_key_none">Password authentication</string>
     <string name="private_key_default_name">private-key</string>
     <string name="action_connect">Connect</string>
+    <string name="action_edit">Edit</string>
+    <string name="action_save_changes">Save changes</string>
+    <string name="edit_connection_title">Edit connection</string>
+    <string name="edit_local_session_title">Edit local session</string>
     <string name="action_add_connection">Add connection</string>
     <string name="local_section_title">Local shell</string>
     <string name="action_add_local_session">Add local session</string>

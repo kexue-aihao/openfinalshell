@@ -15,6 +15,11 @@
     <string name="label_port">連接埠</string>
     <string name="label_username">使用者名稱</string>
     <string name="label_password">密碼（選填）</string>
+    <string name="label_password_keep">密碼（留空保留目前密碼）</string>
+    <string name="action_edit">編輯</string>
+    <string name="action_save_changes">儲存變更</string>
+    <string name="edit_connection_title">編輯連線</string>
+    <string name="edit_local_session_title">編輯本機終端</string>
     <string name="label_private_key">私密金鑰</string>
     <string name="private_key_none">密碼驗證</string>
     <string name="private_key_default_name">私密金鑰</string>

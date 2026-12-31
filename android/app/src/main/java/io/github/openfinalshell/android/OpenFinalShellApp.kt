@@ -56,6 +56,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
@@ -91,6 +92,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -508,7 +510,9 @@ private fun ConnectionsScreen(state: AndroidUiState, viewModel: MainViewModel) {
     var password by remember { mutableStateOf("") }
     var privateKeyId by rememberSaveable { mutableStateOf<String?>(null) }
     var showAddConnectionForm by rememberSaveable { mutableStateOf(state.profiles.isEmpty()) }
+    var editingProfileId by rememberSaveable { mutableStateOf<String?>(null) }
     var showAddLocalForm by rememberSaveable { mutableStateOf(false) }
+    var editingLocalProfileId by rememberSaveable { mutableStateOf<String?>(null) }
     var localName by rememberSaveable { mutableStateOf("") }
     var localStartDirectory by rememberSaveable { mutableStateOf("") }
     var localTier by rememberSaveable { mutableStateOf(LocalShellTier.AUTO) }
@@ -525,10 +529,55 @@ private fun ConnectionsScreen(state: AndroidUiState, viewModel: MainViewModel) {
     // "add" inserted a form the user could not see, so the tap read as doing nothing at all.
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     val scrollScope = androidx.compose.runtime.rememberCoroutineScope()
+    val editingRemoteProfile = state.profiles.firstOrNull { it.id == editingProfileId }
+    val editingRemote = editingProfileId != null
+    val editingLocal = editingLocalProfileId != null
+
+    fun clearRemoteDraft() {
+        name = ""
+        host = ""
+        port = "22"
+        username = ""
+        password = ""
+        privateKeyId = null
+        privateKeyMenuExpanded = false
+        editingProfileId = null
+    }
+
+    fun clearLocalDraft() {
+        localName = ""
+        localStartDirectory = ""
+        localTier = LocalShellTier.AUTO
+        editingLocalProfileId = null
+    }
+
+    fun startEditing(profile: ConnectionProfile) {
+        if (profile.protocol == LOCAL_SHELL_PROTOCOL) {
+            clearRemoteDraft()
+            showAddConnectionForm = false
+            editingLocalProfileId = profile.id
+            localName = profile.name
+            localStartDirectory = profile.local?.startDirectory.orEmpty()
+            localTier = profile.local?.tier ?: LocalShellTier.AUTO
+            showAddLocalForm = true
+        } else {
+            clearLocalDraft()
+            showAddLocalForm = false
+            editingProfileId = profile.id
+            name = profile.name
+            host = profile.host
+            port = profile.port.toString()
+            username = profile.username
+            password = ""
+            privateKeyId = profile.auth.privateKeyId
+            showAddConnectionForm = true
+        }
+        scrollScope.launch { listState.revealOpenedForm() }
+    }
 
     LazyColumn(
         state = listState,
-        modifier = Modifier.fillMaxSize().imePadding(),
+        modifier = Modifier.fillMaxSize().imePadding().testTag("connections-list"),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
@@ -551,7 +600,8 @@ private fun ConnectionsScreen(state: AndroidUiState, viewModel: MainViewModel) {
                     resolution = state.localTiers[profile.id],
                     viewModel = viewModel,
                     onSelect = { viewModel.selectProfile(profile) },
-                    onConnect = { viewModel.connect(profile, password) }
+                    onConnect = { viewModel.connect(profile, password) },
+                    onEdit = { startEditing(profile) }
                 )
             }
         }
@@ -559,12 +609,17 @@ private fun ConnectionsScreen(state: AndroidUiState, viewModel: MainViewModel) {
             HorizontalDivider(modifier = Modifier.padding(vertical = OpenFinalShellSpacing.Small))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    androidx.compose.ui.res.stringResource(R.string.add_connection_title),
+                    androidx.compose.ui.res.stringResource(
+                        if (editingRemote) R.string.edit_connection_title else R.string.add_connection_title
+                    ),
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.weight(1f)
                 )
                 TextButton(onClick = {
-                    showAddConnectionForm = !showAddConnectionForm
+                    val switchToAdd = editingProfileId != null
+                    if (switchToAdd) clearRemoteDraft()
+                    editingProfileId = null
+                    showAddConnectionForm = if (switchToAdd) true else !showAddConnectionForm
                     if (showAddConnectionForm) scrollScope.launch { listState.revealOpenedForm() }
                 }) {
                     Text(androidx.compose.ui.res.stringResource(R.string.action_add_connection))
@@ -573,25 +628,32 @@ private fun ConnectionsScreen(state: AndroidUiState, viewModel: MainViewModel) {
         }
         if (showAddConnectionForm) {
         item {
-            OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text(androidx.compose.ui.res.stringResource(R.string.label_name)) }, singleLine = true)
+            OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth().testTag("connection-name"), label = { Text(androidx.compose.ui.res.stringResource(R.string.label_name)) }, singleLine = true)
         }
         item {
-            OutlinedTextField(host, { host = it }, Modifier.fillMaxWidth(), label = { Text(androidx.compose.ui.res.stringResource(R.string.label_host)) }, singleLine = true)
+            OutlinedTextField(host, { host = it }, Modifier.fillMaxWidth().testTag("connection-host"), label = { Text(androidx.compose.ui.res.stringResource(R.string.label_host)) }, singleLine = true)
         }
         item {
             OutlinedTextField(
-                port, { port = it.filter(Char::isDigit).take(5) }, Modifier.fillMaxWidth(),
+                port, { port = it.filter(Char::isDigit).take(5) }, Modifier.fillMaxWidth().testTag("connection-port"),
                 label = { Text(androidx.compose.ui.res.stringResource(R.string.label_port)) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true
             )
         }
         item {
-            OutlinedTextField(username, { username = it }, Modifier.fillMaxWidth(), label = { Text(androidx.compose.ui.res.stringResource(R.string.label_username)) }, singleLine = true)
+            OutlinedTextField(username, { username = it }, Modifier.fillMaxWidth().testTag("connection-username"), label = { Text(androidx.compose.ui.res.stringResource(R.string.label_username)) }, singleLine = true)
         }
         item {
             OutlinedTextField(
-                password, { password = it }, Modifier.fillMaxWidth(),
-                label = { Text(androidx.compose.ui.res.stringResource(R.string.label_password)) },
+                password, { password = it }, Modifier.fillMaxWidth().testTag("connection-password"),
+                label = {
+                    Text(
+                        androidx.compose.ui.res.stringResource(
+                            if (editingRemoteProfile?.auth?.passwordRef != null) R.string.label_password_keep
+                            else R.string.label_password
+                        )
+                    )
+                },
                 visualTransformation = PasswordVisualTransformation(), singleLine = true
             )
         }
@@ -641,30 +703,52 @@ private fun ConnectionsScreen(state: AndroidUiState, viewModel: MainViewModel) {
         item {
             Button(
                 onClick = {
-                    viewModel.saveProfile(name, host, port.toInt(), username, password, privateKeyId = privateKeyId)
-                    name = ""
-                    host = ""
-                    port = "22"
-                    username = ""
-                    password = ""
-                    privateKeyId = null
+                    val profileId = editingProfileId
+                    if (profileId != null) {
+                        viewModel.updateProfile(profileId, name, host, port.toInt(), username, password, privateKeyId)
+                    } else {
+                        viewModel.saveProfile(name, host, port.toInt(), username, password, privateKeyId = privateKeyId)
+                    }
+                    clearRemoteDraft()
                     showAddConnectionForm = false
                 },
                 enabled = formValid,
-                modifier = Modifier.fillMaxWidth()
-            ) { Text(androidx.compose.ui.res.stringResource(R.string.action_add_connection)) }
+                modifier = Modifier.fillMaxWidth().testTag("connection-save")
+            ) {
+                Text(
+                    androidx.compose.ui.res.stringResource(
+                        if (editingRemote) R.string.action_save_changes else R.string.action_add_connection
+                    )
+                )
+            }
+        }
+        if (editingRemote) {
+            item {
+                TextButton(
+                    onClick = {
+                        clearRemoteDraft()
+                        showAddConnectionForm = false
+                    },
+                    modifier = Modifier.fillMaxWidth().testTag("connection-edit-cancel")
+                ) { Text(androidx.compose.ui.res.stringResource(R.string.action_cancel)) }
+            }
         }
         }
         item {
             HorizontalDivider(modifier = Modifier.padding(vertical = OpenFinalShellSpacing.Small))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    androidx.compose.ui.res.stringResource(R.string.local_section_title),
+                    androidx.compose.ui.res.stringResource(
+                        if (editingLocal) R.string.edit_local_session_title else R.string.local_section_title
+                    ),
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.weight(1f)
                 )
                 TextButton(onClick = {
-                    showAddLocalForm = !showAddLocalForm
+                    val switchToAdd = editingLocalProfileId != null
+                    if (switchToAdd) clearLocalDraft()
+                    editingLocalProfileId = null
+                    showAddLocalForm = if (switchToAdd) true else !showAddLocalForm
                     if (showAddLocalForm) scrollScope.launch { listState.revealOpenedForm() }
                 }) {
                     Text(androidx.compose.ui.res.stringResource(R.string.action_add_local_session))
@@ -694,13 +778,13 @@ private fun ConnectionsScreen(state: AndroidUiState, viewModel: MainViewModel) {
         if (showAddLocalForm) {
             item {
                 OutlinedTextField(
-                    localName, { localName = it }, Modifier.fillMaxWidth(),
+                    localName, { localName = it }, Modifier.fillMaxWidth().testTag("local-name"),
                     label = { Text(androidx.compose.ui.res.stringResource(R.string.label_name)) }, singleLine = true
                 )
             }
             item {
                 OutlinedTextField(
-                    localStartDirectory, { localStartDirectory = it }, Modifier.fillMaxWidth(),
+                    localStartDirectory, { localStartDirectory = it }, Modifier.fillMaxWidth().testTag("local-start-directory"),
                     label = { Text(androidx.compose.ui.res.stringResource(R.string.local_start_directory)) }, singleLine = true
                 )
             }
@@ -723,15 +807,35 @@ private fun ConnectionsScreen(state: AndroidUiState, viewModel: MainViewModel) {
             item {
                 Button(
                     onClick = {
-                        viewModel.saveLocalProfile(localName, tier = localTier, startDirectory = localStartDirectory)
-                        localName = ""
-                        localStartDirectory = ""
-                        localTier = LocalShellTier.AUTO
+                        val profileId = editingLocalProfileId
+                        if (profileId != null) {
+                            viewModel.updateLocalProfile(profileId, localName, localTier, localStartDirectory)
+                        } else {
+                            viewModel.saveLocalProfile(localName, tier = localTier, startDirectory = localStartDirectory)
+                        }
+                        clearLocalDraft()
                         showAddLocalForm = false
                     },
                     enabled = localName.isNotBlank(),
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text(androidx.compose.ui.res.stringResource(R.string.action_add_local_session)) }
+                    modifier = Modifier.fillMaxWidth().testTag("local-save")
+                ) {
+                    Text(
+                        androidx.compose.ui.res.stringResource(
+                            if (editingLocal) R.string.action_save_changes else R.string.action_add_local_session
+                        )
+                    )
+                }
+            }
+            if (editingLocal) {
+                item {
+                    TextButton(
+                        onClick = {
+                            clearLocalDraft()
+                            showAddLocalForm = false
+                        },
+                        modifier = Modifier.fillMaxWidth().testTag("local-edit-cancel")
+                    ) { Text(androidx.compose.ui.res.stringResource(R.string.action_cancel)) }
+                }
             }
         }
     }
@@ -893,8 +997,10 @@ private fun ConnectionCard(
     resolution: LocalTierResolution?,
     viewModel: MainViewModel,
     onSelect: () -> Unit,
-    onConnect: () -> Unit
+    onConnect: () -> Unit,
+    onEdit: () -> Unit
 ) {
+    val editDescription = androidx.compose.ui.res.stringResource(R.string.action_edit) + " " + profile.name
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -929,6 +1035,12 @@ private fun ConnectionCard(
                     } else {
                         Text("${profile.username}@${profile.host}:${profile.port}", style = MaterialTheme.typography.bodyMedium, maxLines = 2)
                     }
+                }
+                IconButton(
+                    onClick = onEdit,
+                    modifier = Modifier.semantics { contentDescription = editDescription }
+                ) {
+                    Icon(Icons.Filled.Edit, contentDescription = null)
                 }
                 Button(onClick = onConnect) { Text(androidx.compose.ui.res.stringResource(R.string.action_connect)) }
             }

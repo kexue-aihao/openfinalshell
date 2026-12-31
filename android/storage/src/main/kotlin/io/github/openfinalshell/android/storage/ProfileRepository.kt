@@ -4,10 +4,18 @@ import io.github.openfinalshell.android.core.model.ConnectionAuth
 import io.github.openfinalshell.android.core.model.ConnectionProfile
 import io.github.openfinalshell.android.core.model.ConnectionProxy
 import io.github.openfinalshell.android.core.protocol.ProtocolJson
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.jsonPrimitive
+
+private val profileStorageJson = Json {
+    ignoreUnknownKeys = true
+    encodeDefaults = true
+    explicitNulls = true
+}
 
 class ProfileRepository(private val dao: ProfileDao) {
     suspend fun list(): List<ConnectionProfile> = dao.list().mapNotNull(::decode)
@@ -17,6 +25,14 @@ class ProfileRepository(private val dao: ProfileDao) {
     suspend fun upsert(profile: ConnectionProfile) {
         val now = System.currentTimeMillis()
         val existing = dao.find(profile.id)
+        val storedProfile = profile.copy(lastUsedAt = profile.lastUsedAt ?: existing?.lastUsedAt)
+        val encoded = profileStorageJson.encodeToJsonElement(ConnectionProfile.serializer(), storedProfile).jsonObject
+        val profileJson = existing?.profileJson?.let { raw ->
+            runCatching {
+                val original = ProtocolJson.instance.parseToJsonElement(raw).jsonObject
+                JsonObject(original + encoded).toString()
+            }.getOrNull()
+        } ?: encoded.toString()
         dao.upsert(
             ProfileEntity(
                 id = profile.id,
@@ -31,7 +47,7 @@ class ProfileRepository(private val dao: ProfileDao) {
                 proxyJson = profile.proxy?.let {
                     ProtocolJson.instance.encodeToString(ConnectionProxy.serializer(), it)
                 },
-                profileJson = ProtocolJson.instance.encodeToString(ConnectionProfile.serializer(), profile),
+                profileJson = profileJson,
                 protocol = profile.protocol,
                 groupId = profile.groupId,
                 color = profile.color,
@@ -47,7 +63,8 @@ class ProfileRepository(private val dao: ProfileDao) {
                 jumpHostId = profile.jumpHostId,
                 note = profile.note,
                 createdAt = existing?.createdAt?.takeIf { it > 0 } ?: now,
-                updatedAt = now
+                updatedAt = now,
+                lastUsedAt = storedProfile.lastUsedAt
             )
         )
     }

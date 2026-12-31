@@ -17,6 +17,8 @@ import io.github.openfinalshell.android.core.model.ForwardRule
 import io.github.openfinalshell.android.core.model.LOCAL_SHELL_PROTOCOL
 import io.github.openfinalshell.android.core.model.LocalShellTier
 import io.github.openfinalshell.android.core.model.SessionState
+import io.github.openfinalshell.android.core.model.updatedLocalProfile
+import io.github.openfinalshell.android.core.model.updatedSshProfile
 import io.github.openfinalshell.android.core.forward.ForwardRuntimeState
 import io.github.openfinalshell.android.core.monitor.LatencyProbe
 import io.github.openfinalshell.android.core.monitor.MonitorSession
@@ -527,6 +529,49 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /**
+     * Updates the editable fields of an existing SSH profile without rebuilding imported or
+     * Android-only settings that this form does not expose.
+     */
+    fun updateProfile(
+        profileId: String,
+        name: String,
+        host: String,
+        port: Int,
+        username: String,
+        password: String = "",
+        privateKeyId: String? = null
+    ) {
+        viewModelScope.launch {
+            try {
+                require(name.isNotBlank() && host.isNotBlank() && username.isNotBlank()) {
+                    "name, host and username are required"
+                }
+                require(port in 1..65535) { "invalid SSH port" }
+                val previous = requireNotNull(profiles.find(profileId)) { "profile not found" }
+                require(previous.protocol != LOCAL_SHELL_PROTOCOL) { "local profile cannot use SSH fields" }
+                val passwordRef = if (password.isNotEmpty()) {
+                    credentialStore.put(password, previous.auth.passwordRef ?: UUID.randomUUID().toString())
+                } else {
+                    previous.auth.passwordRef
+                }
+                val updated = previous.updatedSshProfile(
+                    name = name,
+                    host = host,
+                    port = port,
+                    username = username,
+                    passwordRef = passwordRef,
+                    privateKeyId = privateKeyId
+                )
+                profiles.upsert(updated)
+                refreshStorage()
+                updateState { it.copy(selectedProfileId = updated.id, status = UiStatus(StatusKey.PROFILE_SAVED)) }
+            } catch (error: Throwable) {
+                setStatus(readableError(error, StatusKey.PROFILE_SAVE_FAILED))
+            }
+        }
+    }
+
+    /**
      * Creates a local on-device session.
      *
      * Unlike [saveProfile] this validates nothing about a host, because there is no host: the shell
@@ -555,6 +600,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 profiles.upsert(profile)
                 refreshStorage()
                 updateState { it.copy(selectedProfileId = profile.id, status = UiStatus(StatusKey.PROFILE_SAVED)) }
+            } catch (error: Throwable) {
+                setStatus(readableError(error, StatusKey.PROFILE_SAVE_FAILED))
+            }
+        }
+    }
+
+    /** Updates a local session in place while preserving its id and internal userland fields. */
+    fun updateLocalProfile(profileId: String, name: String, tier: String, startDirectory: String? = null) {
+        viewModelScope.launch {
+            try {
+                val previous = requireNotNull(profiles.find(profileId)) { "profile not found" }
+                val updated = previous.updatedLocalProfile(name, tier, startDirectory)
+                profiles.upsert(updated)
+                refreshStorage()
+                updateState { it.copy(selectedProfileId = updated.id, status = UiStatus(StatusKey.PROFILE_SAVED)) }
             } catch (error: Throwable) {
                 setStatus(readableError(error, StatusKey.PROFILE_SAVE_FAILED))
             }

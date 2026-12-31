@@ -15,6 +15,11 @@
     <string name="label_port">Port</string>
     <string name="label_username">Benutzername</string>
     <string name="label_password">Passwort (optional)</string>
+    <string name="label_password_keep">Passwort (leer lassen, um das aktuelle zu behalten)</string>
+    <string name="action_edit">Bearbeiten</string>
+    <string name="action_save_changes">Änderungen speichern</string>
+    <string name="edit_connection_title">Verbindung bearbeiten</string>
+    <string name="edit_local_session_title">Lokale Sitzung bearbeiten</string>
     <string name="label_private_key">Privater Schlüssel</string>
     <string name="private_key_none">Passwortauthentifizierung</string>
     <string name="private_key_default_name">privater-schlüssel</string>
